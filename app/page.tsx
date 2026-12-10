@@ -13,8 +13,14 @@ export default function Home() {
 
         <div className="mt-8 grid grid-cols-1 gap-3 sm:grid-cols-2">
           <Link
-            href="/users"
+            href="/register"
             className="flex h-12 items-center justify-center rounded-md bg-black px-4 text-sm font-medium text-white hover:bg-zinc-800 dark:bg-white dark:text-black dark:hover:bg-zinc-200"
+          >
+            S&apos;inscrire
+          </Link>
+          <Link
+            href="/users"
+            className="flex h-12 items-center justify-center rounded-md border border-zinc-200 bg-white px-4 text-sm font-medium text-black hover:bg-zinc-50 dark:border-zinc-800 dark:bg-black dark:text-white dark:hover:bg-zinc-900"
           >
             Créer un utilisateur
           </Link>

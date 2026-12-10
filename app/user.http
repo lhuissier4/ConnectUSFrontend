@@ -30,7 +30,7 @@ x-requesting-user-id: {{adminUserId}}
   "firstName": "Jean",
   "lastName": "Dupont",
   "email": "jean.dupont@connectus.fr",
-  "passwordHash": "$2b$10$examplehashedpassword",
+  "password": "Secret123!",
   "statusInSchool": "STUDENT",
   "studentClass": "M1",
   "isAdmin": false,
@@ -52,7 +52,7 @@ x-requesting-user-id: {{adminUserId}}
   "firstName": "Agathe",
   "lastName": "Dupont",
   "email": "marie.admin@connectus.fr",
-  "passwordHash": "$2b$10$examplehashedpassword",
+  "password": "Secret123!",
   "statusInSchool": "TEACHER",
   "isAdmin": true,
   "phoneNumber": "0698765432"

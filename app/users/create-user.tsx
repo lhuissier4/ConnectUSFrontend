@@ -5,7 +5,7 @@ type User = {
   firstName: string;
   lastName: string;
   email: string;
-  passwordHash: string;
+  password: string;
   statusInSchool: "STUDENT" | "ALUMNI" | "TEACHER";
   isAdmin: boolean;
   phoneNumber?: string;
@@ -30,7 +30,7 @@ async function createUser(formData: FormData): Promise<void> {
     firstName: String(formData.get("firstName") ?? "").trim(),
     lastName: String(formData.get("lastName") ?? "").trim(),
     email: String(formData.get("email") ?? "").trim(),
-    passwordHash: String(formData.get("passwordHash") ?? "").trim(),
+    password: String(formData.get("password") ?? ""),
     statusInSchool,
     isAdmin: String(formData.get("isAdmin") ?? "false") === "true",
     phoneNumber: String(formData.get("phoneNumber") ?? "").trim() || undefined,
@@ -136,9 +136,11 @@ export default async function UsersPage({
             </label>
 
             <label className="grid gap-1 text-sm text-zinc-700 dark:text-zinc-300">
-              Mot de passe (temporaire)
+              Mot de passe
               <input
-                name="passwordHash"
+                name="password"
+                type="password"
+                autoComplete="new-password"
                 required
                 className="h-10 rounded-md border border-zinc-200 px-3 dark:border-zinc-800 dark:bg-black"
               />
