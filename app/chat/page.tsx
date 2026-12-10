@@ -205,6 +205,21 @@ export default function ChatPage() {
     setMessages(data);
   }
 
+  async function deleteMessage(messageId: number) {
+    if (requestingUserId === null || !selectedConversationId) return;
+    if (!window.confirm("Supprimer ce message ? Cette action est définitive.")) return;
+
+    const res = await apiFetch(
+      `/api/conversations/${selectedConversationId}/messages/${messageId}`,
+      { requestingUserId, method: "DELETE" },
+    );
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      throw new Error(`Suppression impossible (${res.status})${text ? `: ${text}` : ""}`);
+    }
+    // La mise à jour de l'UI passe par l'event `message:deleted` (aussi reçu par l'auteur).
+  }
+
   async function createConversation() {
     if (requestingUserId === null) return;
     const res = await apiFetch("/api/conversations", {
@@ -418,6 +433,17 @@ export default function ChatPage() {
         ),
       );
     });
+
+    socket.on(
+      "message:deleted",
+      ({ conversationId, messageId }: { conversationId: number; messageId: number }) => {
+        if (conversationId === selectedConversationIdRef.current) {
+          setMessages((prev) => prev.filter((m) => m.id !== messageId));
+        }
+        // Recharge les conversations : l'aperçu du dernier message peut avoir changé.
+        loadConversations(requestingUserId).catch((e) => console.error(e));
+      },
+    );
 
     socket.on("disconnect", () => {
       setSocketConnected(false);
@@ -724,16 +750,21 @@ export default function ChatPage() {
 
                               {messageMenuOpenId === m.id ? (
                                 <div className="absolute right-0 top-8 z-10 w-44 rounded-lg border border-white/10 bg-[#121a2a] p-1 shadow-lg">
-                                  <button
-                                    type="button"
-                                    onClick={() => {
-                                      setMessageMenuOpenId(null);
-                                      goUnavailable("Suppression de message");
-                                    }}
-                                    className="w-full rounded-md px-3 py-2 text-left text-sm text-zinc-200 hover:bg-white/5"
-                                  >
-                                    Supprimer
-                                  </button>
+                                  {mine ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setMessageMenuOpenId(null);
+                                        deleteMessage(m.id).catch((e) => {
+                                          console.error(e);
+                                          alert("Impossible de supprimer le message.");
+                                        });
+                                      }}
+                                      className="w-full rounded-md px-3 py-2 text-left text-sm text-red-300 hover:bg-white/5"
+                                    >
+                                      Supprimer
+                                    </button>
+                                  ) : null}
                                   <button
                                     type="button"
                                     onClick={() => setMessageMenuOpenId(null)}
