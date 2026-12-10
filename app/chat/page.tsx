@@ -10,6 +10,7 @@ import remarkBreaks from "remark-breaks";
 import { clearIdentity, getIdentity } from "../lib/identity";
 import { useCall } from "../lib/call/call-context";
 import { CallBar } from "../components/CallBar";
+import { CodeBlock } from "../components/CodeBlock";
 
 type Conversation = {
   id: number;
@@ -206,6 +207,23 @@ export default function ChatPage() {
 
     const data = (await res.json()) as Message[];
     setMessages(data);
+  }
+
+  async function copyMessage(content: string) {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(content);
+      return;
+    }
+    // Repli pour les contextes non sécurisés (HTTP hors localhost).
+    const ta = document.createElement("textarea");
+    ta.value = content;
+    ta.style.position = "fixed";
+    ta.style.opacity = "0";
+    document.body.appendChild(ta);
+    ta.select();
+    const ok = document.execCommand("copy");
+    document.body.removeChild(ta);
+    if (!ok) throw new Error("Copie impossible.");
   }
 
   async function saveEdit() {
@@ -789,6 +807,19 @@ export default function ChatPage() {
 
                               {messageMenuOpenId === m.id ? (
                                 <div className="absolute right-0 top-8 z-10 w-44 rounded-lg border border-white/10 bg-[#121a2a] p-1 shadow-lg">
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      setMessageMenuOpenId(null);
+                                      copyMessage(m.content).catch((e) => {
+                                        console.error(e);
+                                        alert("Impossible de copier le message.");
+                                      });
+                                    }}
+                                    className="w-full rounded-md px-3 py-2 text-left text-sm text-zinc-200 hover:bg-white/5"
+                                  >
+                                    Copier
+                                  </button>
                                   {mine ? (
                                     <button
                                       type="button"
@@ -859,6 +890,7 @@ export default function ChatPage() {
                             remarkPlugins={[remarkGfm, remarkBreaks]}
                             components={{
                               a: (props) => <a {...props} target="_blank" rel="noopener noreferrer" />,
+                              pre: ({ node: _node, ...props }) => <CodeBlock {...props} />,
                             }}
                           >
                             {m.content}
