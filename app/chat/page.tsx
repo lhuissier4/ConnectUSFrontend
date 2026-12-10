@@ -31,6 +31,7 @@ type Message = {
   content: string;
   responseToMessageId?: number | null;
   createdAt: string;
+  updatedAt?: string;
 };
 
 const backendWsBase = () => process.env.NEXT_PUBLIC_API_BASE_URL ?? "http://localhost:5555";
@@ -158,6 +159,8 @@ export default function ChatPage() {
   const [logoMissing, setLogoMissing] = useState(false);
   const [socketConnected, setSocketConnected] = useState(false);
   const [messageMenuOpenId, setMessageMenuOpenId] = useState<number | null>(null);
+  const [editingMessageId, setEditingMessageId] = useState<number | null>(null);
+  const [editingContent, setEditingContent] = useState<string>("");
 
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [selectedConversationId, setSelectedConversationId] = useState<number | null>(null);
@@ -203,6 +206,29 @@ export default function ChatPage() {
 
     const data = (await res.json()) as Message[];
     setMessages(data);
+  }
+
+  async function saveEdit() {
+    if (requestingUserId === null || !selectedConversationId || editingMessageId === null) return;
+    const content = editingContent;
+    if (!content.trim()) return;
+
+    const res = await apiFetch(
+      `/api/conversations/${selectedConversationId}/messages/${editingMessageId}`,
+      {
+        requestingUserId,
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ content }),
+      },
+    );
+    if (!res.ok) {
+      const text = await res.text().catch(() => "");
+      throw new Error(`Modification impossible (${res.status})${text ? `: ${text}` : ""}`);
+    }
+    // La mise à jour de l'UI passe par l'event `message:updated` (aussi reçu par l'auteur).
+    setEditingMessageId(null);
+    setEditingContent("");
   }
 
   async function deleteMessage(messageId: number) {
@@ -429,6 +455,19 @@ export default function ChatPage() {
                   createdAt: msg.createdAt,
                 },
               }
+            : c,
+        ),
+      );
+    });
+
+    socket.on("message:updated", (msg: Message) => {
+      if (msg.conversationId === selectedConversationIdRef.current) {
+        setMessages((prev) => prev.map((m) => (m.id === msg.id ? msg : m)));
+      }
+      setConversations((prev) =>
+        prev.map((c) =>
+          c.lastMessage?.id === msg.id
+            ? { ...c, lastMessage: { ...c.lastMessage, content: msg.content } }
             : c,
         ),
       );
@@ -755,6 +794,19 @@ export default function ChatPage() {
                                       type="button"
                                       onClick={() => {
                                         setMessageMenuOpenId(null);
+                                        setEditingMessageId(m.id);
+                                        setEditingContent(m.content);
+                                      }}
+                                      className="w-full rounded-md px-3 py-2 text-left text-sm text-zinc-200 hover:bg-white/5"
+                                    >
+                                      Modifier
+                                    </button>
+                                  ) : null}
+                                  {mine ? (
+                                    <button
+                                      type="button"
+                                      onClick={() => {
+                                        setMessageMenuOpenId(null);
                                         deleteMessage(m.id).catch((e) => {
                                           console.error(e);
                                           alert("Impossible de supprimer le message.");
@@ -777,6 +829,31 @@ export default function ChatPage() {
                             </div>
                           </div>
                         </div>
+                        {editingMessageId === m.id ? (
+                          <div className="mt-2">
+                            <textarea
+                              autoFocus
+                              value={editingContent}
+                              onChange={(e) => setEditingContent(e.target.value)}
+                              onKeyDown={(e) => {
+                                if (e.key === "Escape") {
+                                  setEditingMessageId(null);
+                                } else if (e.key === "Enter" && !e.shiftKey) {
+                                  e.preventDefault();
+                                  saveEdit().catch((err) => {
+                                    console.error(err);
+                                    alert("Impossible de modifier le message.");
+                                  });
+                                }
+                              }}
+                              rows={2}
+                              className="w-full resize-none rounded-md bg-[#1b2438] px-3 py-2 text-sm text-zinc-100 outline-none"
+                            />
+                            <div className="mt-1 text-xs text-zinc-400">
+                              Entrée pour enregistrer · Échap pour annuler
+                            </div>
+                          </div>
+                        ) : (
                         <div className="md-message mt-1 break-words text-sm text-zinc-100">
                           <ReactMarkdown
                             remarkPlugins={[remarkGfm, remarkBreaks]}
@@ -787,6 +864,11 @@ export default function ChatPage() {
                             {m.content}
                           </ReactMarkdown>
                         </div>
+                        )}
+                        {editingMessageId !== m.id && m.updatedAt &&
+                        new Date(m.updatedAt).getTime() - new Date(m.createdAt).getTime() > 1000 ? (
+                          <div className="mt-1 text-[11px] text-zinc-400">(modifié)</div>
+                        ) : null}
                       </div>
 
                       {mine ? <div className="mt-1 h-10 w-10 rounded-full bg-white/10" /> : null}
