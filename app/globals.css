@@ -24,3 +24,20 @@ body {
   color: var(--foreground);
   font-family: Arial, Helvetica, sans-serif;
 }
+
+.md-message > :first-child { margin-top: 0; }
+.md-message > :last-child { margin-bottom: 0; }
+.md-message p { margin: 0.25rem 0; }
+.md-message a { color: #60a5fa; text-decoration: underline; }
+.md-message ul { list-style: disc; padding-left: 1.25rem; margin: 0.25rem 0; }
+.md-message ol { list-style: decimal; padding-left: 1.25rem; margin: 0.25rem 0; }
+.md-message h1, .md-message h2, .md-message h3 { font-weight: 700; margin: 0.5rem 0 0.25rem; }
+.md-message h1 { font-size: 1.25rem; }
+.md-message h2 { font-size: 1.125rem; }
+.md-message blockquote { border-left: 3px solid rgba(255,255,255,0.25); padding-left: 0.75rem; color: #a1a1aa; margin: 0.25rem 0; }
+.md-message code { background: rgba(255,255,255,0.1); border-radius: 4px; padding: 0.05rem 0.3rem; font-family: var(--font-mono), monospace; font-size: 0.85em; }
+.md-message pre { background: rgba(0,0,0,0.35); border-radius: 8px; padding: 0.5rem 0.75rem; overflow-x: auto; margin: 0.25rem 0; }
+.md-message pre code { background: none; padding: 0; }
+.md-message table { border-collapse: collapse; margin: 0.25rem 0; }
+.md-message th, .md-message td { border: 1px solid rgba(255,255,255,0.2); padding: 0.2rem 0.5rem; }
+.md-message hr { border-color: rgba(255,255,255,0.2); margin: 0.5rem 0; }

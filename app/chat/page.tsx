@@ -4,6 +4,9 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { io, Socket } from "socket.io-client";
+import ReactMarkdown from "react-markdown";
+import remarkGfm from "remark-gfm";
+import remarkBreaks from "remark-breaks";
 import { clearIdentity, getIdentity } from "../lib/identity";
 import { useCall } from "../lib/call/call-context";
 import { CallBar } from "../components/CallBar";
@@ -164,7 +167,7 @@ export default function ChatPage() {
 
   const socketRef = useRef<Socket | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const selectedConversationIdRef = useRef<number | null>(null);
 
   const selectedConversation = useMemo(
@@ -743,8 +746,15 @@ export default function ChatPage() {
                             </div>
                           </div>
                         </div>
-                        <div className="mt-1 whitespace-pre-wrap break-words text-sm text-zinc-100">
-                          {m.content}
+                        <div className="md-message mt-1 break-words text-sm text-zinc-100">
+                          <ReactMarkdown
+                            remarkPlugins={[remarkGfm, remarkBreaks]}
+                            components={{
+                              a: (props) => <a {...props} target="_blank" rel="noopener noreferrer" />,
+                            }}
+                          >
+                            {m.content}
+                          </ReactMarkdown>
                         </div>
                       </div>
 
@@ -799,14 +809,15 @@ export default function ChatPage() {
                   ) : null}
                 </div>
 
-                <input
+                <textarea
                   ref={inputRef}
+                  rows={1}
                   value={messageContent}
                   onChange={(e) => setMessageContent(e.target.value)}
-                  placeholder="écrivez un message..."
-                  className="h-10 w-full bg-transparent text-sm text-zinc-100 placeholder:text-zinc-400 focus:outline-none"
+                  placeholder="écrivez un message... (Maj+Entrée pour un retour à la ligne)"
+                  className="max-h-40 min-h-10 w-full resize-none bg-transparent py-2 text-sm text-zinc-100 placeholder:text-zinc-400 focus:outline-none [field-sizing:content]"
                   onKeyDown={(e) => {
-                    if (e.key === "Enter") {
+                    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
                       e.preventDefault();
                       if (!messageContent.trim() || !selectedConversationId) return;
                       sendMessageWs().catch((err) => alert(String(err?.message ?? err)));
