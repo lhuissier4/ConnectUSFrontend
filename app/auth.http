@@ -1,0 +1,47 @@
+### Variables
+# Le front (Next) relaie le cookie de session vers le backend.
+@frontUrl = http://localhost:3000
+@baseUrl = http://localhost:5555
+
+# Comptes du seed (mot de passe « password »). Le client HTTP conserve le cookie
+# `connectus_sid` automatiquement ; pour jouer plusieurs utilisateurs, copiez sa
+# valeur dans les variables de app/chat.http et app/user.http.
+
+### POST /api/auth/login — connexion (200 + Set-Cookie)
+POST {{frontUrl}}/api/auth/login
+Content-Type: application/json
+
+{
+  "email": "alice.martin@connectus.fr",
+  "password": "password"
+}
+
+###
+
+### GET /api/auth/me — utilisateur courant
+GET {{frontUrl}}/api/auth/me
+
+###
+
+### POST /api/auth/keepalive — prolonge la session (204)
+POST {{frontUrl}}/api/auth/keepalive
+
+###
+
+### POST /api/terms/accept — accepte la version courante des CGU (204)
+POST {{frontUrl}}/api/terms/accept
+Content-Type: application/json
+
+{
+  "version": "v1"
+}
+
+###
+
+### GET /api/users/1/terms-status — statut d'acceptation des CGU
+GET {{frontUrl}}/api/users/1/terms-status
+
+###
+
+### POST /api/auth/logout — déconnexion (204)
+POST {{frontUrl}}/api/auth/logout

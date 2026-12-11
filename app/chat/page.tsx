@@ -7,7 +7,8 @@ import { io, Socket } from "socket.io-client";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
 import remarkBreaks from "remark-breaks";
-import { clearIdentity, getIdentity } from "../lib/identity";
+import { apiFetch, redirectToLogin, useCurrentUser } from "../lib/auth-client";
+import { TermsBanner } from "../components/TermsBanner";
 import { useCall } from "../lib/call/call-context";
 import { CallBar } from "../components/CallBar";
 import { CodeBlock } from "../components/CodeBlock";
@@ -137,22 +138,12 @@ function Icon({ name }: { name: "phone" | "search" | "bell" | "gear" | "send" | 
   }
 }
 
-async function apiFetch(path: string, init: RequestInit & { requestingUserId: number }) {
-  const { requestingUserId, ...rest } = init;
-  return fetch(path, {
-    ...rest,
-    headers: {
-      ...(rest.headers ?? {}),
-      "x-requesting-user-id": String(requestingUserId),
-    },
-  });
-}
-
 export default function ChatPage() {
   const router = useRouter();
   const call = useCall();
-  const [requestingUserId, setRequestingUserId] = useState<number | null>(null);
-  const [myName, setMyName] = useState<string>("");
+  const { user: currentUser } = useCurrentUser();
+  const requestingUserId = currentUser?.id ?? null;
+  const myName = currentUser ? `${currentUser.firstName} ${currentUser.lastName}` : "";
   const [targetUserId, setTargetUserId] = useState<number>(1);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [emojiOpen, setEmojiOpen] = useState(false);
@@ -181,7 +172,6 @@ export default function ChatPage() {
 
   async function loadConversations(userId: number) {
     const res = await apiFetch("/api/conversations", {
-      requestingUserId: userId,
       cache: "no-store",
     });
 
@@ -196,7 +186,6 @@ export default function ChatPage() {
 
   async function loadMessages(userId: number, conversationId: number) {
     const res = await apiFetch(`/api/conversations/${conversationId}/messages`, {
-      requestingUserId: userId,
       cache: "no-store",
     });
 
@@ -226,6 +215,11 @@ export default function ChatPage() {
     if (!ok) throw new Error("Copie impossible.");
   }
 
+  async function logout() {
+    await fetch("/api/auth/logout", { method: "POST" }).catch(() => undefined);
+    router.replace("/login");
+  }
+
   async function saveEdit() {
     if (requestingUserId === null || !selectedConversationId || editingMessageId === null) return;
     const content = editingContent;
@@ -234,7 +228,6 @@ export default function ChatPage() {
     const res = await apiFetch(
       `/api/conversations/${selectedConversationId}/messages/${editingMessageId}`,
       {
-        requestingUserId,
         method: "PATCH",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ content }),
@@ -255,7 +248,7 @@ export default function ChatPage() {
 
     const res = await apiFetch(
       `/api/conversations/${selectedConversationId}/messages/${messageId}`,
-      { requestingUserId, method: "DELETE" },
+      { method: "DELETE" },
     );
     if (!res.ok) {
       const text = await res.text().catch(() => "");
@@ -267,7 +260,6 @@ export default function ChatPage() {
   async function createConversation() {
     if (requestingUserId === null) return;
     const res = await apiFetch("/api/conversations", {
-      requestingUserId,
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ targetUserId }),
@@ -293,7 +285,6 @@ export default function ChatPage() {
     if (candidate === requestingUserId) candidate += 1;
 
     const res = await apiFetch("/api/conversations", {
-      requestingUserId,
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ targetUserId: candidate }),
@@ -320,7 +311,6 @@ export default function ChatPage() {
     if (!selectedConversationId) return;
 
     const res = await apiFetch(`/api/conversations/${selectedConversationId}/messages`, {
-      requestingUserId,
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ content: messageContent }),
@@ -351,7 +341,6 @@ export default function ChatPage() {
 
     if (conversationId === null) {
       const res = await apiFetch("/api/conversations", {
-        requestingUserId,
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ targetUserId }),
@@ -390,17 +379,6 @@ export default function ChatPage() {
   }
 
   useEffect(() => {
-    // Charge l'identité connectée ; à défaut, redirige vers le login.
-    const identity = getIdentity();
-    if (!identity) {
-      router.replace("/login");
-      return;
-    }
-    setRequestingUserId(identity.userId);
-    setMyName(identity.name);
-  }, [router]);
-
-  useEffect(() => {
     selectedConversationIdRef.current = selectedConversationId;
   }, [selectedConversationId]);
 
@@ -434,11 +412,15 @@ export default function ChatPage() {
     if (requestingUserId === null) return;
     const url = `${backendWsBase()}/chat`;
     const socket = io(url, {
-      auth: { userId: requestingUserId },
+      // Identité = cookie de session (jamais de userId dans le handshake).
+      withCredentials: true,
       transports: ["websocket"],
     });
 
     socketRef.current = socket;
+
+    // Session expirée ou supprimée : le serveur coupe le socket.
+    socket.on("auth:expired", () => redirectToLogin());
 
     socket.on("connect", () => {
       setSocketConnected(true);
@@ -552,6 +534,7 @@ export default function ChatPage() {
 
   return (
     <div className="h-[100svh] w-full bg-[#0f1623] text-zinc-100">
+      <TermsBanner userId={requestingUserId} />
       <div className="flex h-full w-full">
         <aside className="w-[260px] shrink-0 border-r border-white/10 bg-[#121a2a]">
           <Link
@@ -1014,8 +997,7 @@ export default function ChatPage() {
                     <button
                       type="button"
                       onClick={() => {
-                        clearIdentity();
-                        router.replace("/login");
+                        void logout();
                       }}
                       className="rounded-md px-2 py-1 text-xs text-rose-200 hover:bg-white/5"
                     >

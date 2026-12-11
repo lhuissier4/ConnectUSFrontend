@@ -1,9 +1,8 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
 import { io, Socket } from "socket.io-client";
-import { getIdentity } from "../identity";
+import { redirectToLogin, useCurrentUser } from "../auth-client";
 import {
   CallContext,
   type CallContextValue,
@@ -29,9 +28,9 @@ const backendWsBase = () =>
  * Persiste entre les pages : permet de recevoir un appel partout dans l'app.
  */
 export function CallProvider({ children }: { children: React.ReactNode }) {
-  const pathname = usePathname();
-
-  const [userId, setUserId] = useState<number | null>(null);
+  // Identité = session (GET /auth/me), ré-évaluée au changement de route.
+  const { user: currentUser } = useCurrentUser({ redirect: false });
+  const userId = currentUser?.id ?? null;
   const [socketConnected, setSocketConnected] = useState(false);
 
   const [incoming, setIncoming] = useState<IncomingPayload | null>(null);
@@ -328,21 +327,17 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  // Identité (sessionStorage, par onglet) ré-évaluée au changement de route.
-  useEffect(() => {
-    setUserId(getIdentity()?.userId ?? null);
-  }, [pathname]);
-
   // Socket /call : ouverte tant qu'une identité existe, indépendante des pages.
   useEffect(() => {
     if (userId === null) return;
     const socket = io(`${backendWsBase()}/call`, {
-      auth: { userId },
+      withCredentials: true,
       transports: ["websocket"],
     });
     socketRef.current = socket;
 
     socket.on("connect", () => setSocketConnected(true));
+    socket.on("auth:expired", () => redirectToLogin());
     socket.on("disconnect", () => setSocketConnected(false));
 
     // Incoming GLOBAL (plus de filtre par conversationId).
@@ -424,6 +419,27 @@ export function CallProvider({ children }: { children: React.ReactNode }) {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [userId]);
+
+  // Pendant un appel (sonnerie, entrant ou actif), l'utilisateur n'écrit plus :
+  // sans signal, la session expirerait à 2 h. Keepalive immédiat puis toutes
+  // les 5 minutes tant que l'appel dure.
+  useEffect(() => {
+    if (userId === null) return;
+    if (
+      callStatus !== "active" &&
+      callStatus !== "ringing" &&
+      callStatus !== "incoming"
+    ) {
+      return;
+    }
+    const ping = () =>
+      void fetch("/api/auth/keepalive", { method: "POST" }).catch(
+        () => undefined,
+      );
+    ping();
+    const timer = setInterval(ping, 5 * 60_000);
+    return () => clearInterval(timer);
+  }, [userId, callStatus]);
 
   // Tonalités selon le statut.
   useEffect(() => {
